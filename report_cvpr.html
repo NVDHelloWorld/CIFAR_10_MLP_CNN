@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Empirical Investigation of Inductive Bias, Memorization, and Representation Learning on CIFAR-10</title>
+<style>
+  @page {
+    size: letter;
+    margin: 18mm 16mm 18mm 16mm;
+    @bottom-center {
+      content: counter(page);
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 9pt;
+    }
+  }
+
+  *, *:before, *:after {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: "Times New Roman", Times, "Nimbus Roman No9 L", serif;
+    font-size: 9pt;
+    line-height: 1.18;
+    color: #111;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Title banner spans full page */
+  header.title-banner {
+    text-align: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 0.5pt solid #bbb;
+  }
+
+  h1.paper-title {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 15pt;
+    font-weight: bold;
+    margin: 0 0 6px 0;
+    line-height: 1.2;
+    color: #000;
+    letter-spacing: -0.2px;
+  }
+
+  .author-block {
+    font-size: 9pt;
+    color: #222;
+    margin-bottom: 6px;
+  }
+
+  .author-block b {
+    color: #000;
+  }
+
+  .repo-meta {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 7.8pt;
+    color: #444;
+    margin-bottom: 8px;
+  }
+
+  .abstract-box {
+    margin: 0 auto;
+    max-width: 92%;
+    text-align: justify;
+    font-size: 8.5pt;
+    line-height: 1.22;
+    color: #111;
+  }
+
+  .abstract-box b {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 8.8pt;
+    letter-spacing: 0.5px;
+  }
+
+  /* Two column layout */
+  .columns {
+    column-count: 2;
+    column-gap: 18pt;
+    column-fill: balance;
+    text-align: justify;
+  }
+
+  h2.sec-heading {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 10pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin: 9pt 0 3pt 0;
+    padding-bottom: 1pt;
+    border-bottom: 0.5pt solid #333;
+    break-after: avoid;
+    color: #000;
+  }
+
+  h3.subsec-heading {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 9.2pt;
+    font-weight: bold;
+    margin: 6pt 0 2pt 0;
+    break-after: avoid;
+    color: #111;
+  }
+
+  p {
+    margin: 0 0 4.5pt 0;
+    text-indent: 10pt;
+  }
+
+  p.no-indent {
+    text-indent: 0;
+  }
+
+  /* Tables */
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 5pt 0 2pt 0;
+    font-size: 7.5pt;
+    line-height: 1.15;
+    break-inside: avoid;
+  }
+
+  table.data-table th, table.data-table td {
+    padding: 2.2pt 3.5pt;
+    text-align: center;
+  }
+
+  table.data-table th {
+    font-weight: bold;
+    border-top: 1pt solid #000;
+    border-bottom: 0.5pt solid #000;
+    background: #f8f8f8;
+  }
+
+  table.data-table td.left, table.data-table th.left {
+    text-align: left;
+  }
+
+  table.data-table tr.border-bottom td {
+    border-bottom: 1pt solid #000;
+  }
+
+  table.data-table tr.highlight {
+    background-color: #f0f4f9;
+    font-weight: bold;
+  }
+
+  .caption {
+    font-size: 7.5pt;
+    line-height: 1.15;
+    color: #222;
+    margin: 2pt 0 6pt 0;
+    text-align: justify;
+    text-indent: 0;
+    break-inside: avoid;
+  }
+
+  .caption b {
+    font-weight: bold;
+  }
+
+  /* Figures */
+  .figure-box {
+    margin: 5pt 0 2pt 0;
+    text-align: center;
+    break-inside: avoid;
+  }
+
+  .figure-box img {
+    max-width: 100%;
+    height: auto;
+    border: 0.3pt solid #ddd;
+    border-radius: 1px;
+  }
+
+  .figure-full {
+    column-span: all;
+    margin: 8pt 0 4pt 0;
+    text-align: center;
+    break-inside: avoid;
+  }
+
+  .figure-full img {
+    max-width: 98%;
+    height: auto;
+    border: 0.3pt solid #ddd;
+  }
+
+  code {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 8pt;
+    background: #f4f4f4;
+    padding: 0.5pt 2pt;
+    border-radius: 2px;
+  }
+
+  ul {
+    margin: 2pt 0 5pt 14pt;
+    padding: 0;
+    font-size: 8.5pt;
+  }
+
+  li {
+    margin-bottom: 1.5pt;
+  }
+
+  .references {
+    font-size: 7.2pt;
+    line-height: 1.15;
+    margin-top: 6pt;
+    padding-top: 4pt;
+    border-top: 0.5pt solid #aaa;
+  }
+
+  .references p {
+    text-indent: -12pt;
+    margin-left: 12pt;
+    margin-bottom: 2pt;
+  }
+</style>
+</head>
+<body>
+
+<header class="title-banner">
+  <h1 class="paper-title">Empirical Investigation of Inductive Bias, Memorization, and Representation Learning on CIFAR-10</h1>
+  <div class="author-block">
+    <b>Author:</b> Navdeep Doriya &nbsp;|&nbsp; <b>Roll Number:</b> M26MER005 &nbsp;|&nbsp; <b>Random Seed:</b> 26005
+  </div>
+  <div class="repo-meta">
+    <b>GitHub:</b> https://github.com/NVDHelloWorld/CIFAR_10_MLP_CNN &nbsp;|&nbsp; <b>Commit:</b> a7f8e3c8b419
+  </div>
+  <div class="abstract-box">
+    <b>Abstract</b>—This paper presents an end-to-end empirical study investigating architectural inductive bias, gradient-driven memorization trajectories, self-supervised representation quality, and non-parametric decision boundaries on CIFAR-10. Working strictly under a reproducible stratified 45,000 train / 5,000 validation split derived from roll number seed <b>26005</b>, we first isolate why multilayer perceptrons (MLPs) underperform convolutional networks. Under an identical ~100k parameter budget, a CNN outperforms MLPs by +28.9% test accuracy; destroying 2D spatial locality via spatial permutation collapses 93% of this advantage (-26.8%), whereas ablating color information reduces accuracy by only -1.4%. In label corruption experiments with a 1.84M-parameter MLP, we show that gradient descent fits low-complexity, generalizable structure well before brute-force memorization initiates. Investigating representation learning across three convolutional autoencoders, we find that denoising autoencoders recover degraded classification accuracy by +20.6% and yield superior linear probing accuracy (48.1%) over clean autoencoders (46.4%) despite higher reconstruction error. Finally, an extensive kernel SVM sweep (C &times; kernel) reveals structured geometric boundaries (46.9% test accuracy) on the autoencoder bottleneck, whereas unsupervised clustering naturally groups representations by background luminance and color rather than semantic classes.
+  </div>
+</header>
+
+<div class="columns">
+
+  <h2 class="sec-heading">1. Introduction & Setup</h2>
+  <p class="no-indent">
+    Deep neural networks have achieved remarkable visual classification benchmarks, yet their empirical success relies on inductive biases suited to the data geometry. The official CIFAR-10 dataset contains 60,000 32&times;32 color images across 10 balanced categories. To guarantee strict reproducibility without data leakage:
+  </p>
+  <ul>
+    <li><b>Stratified Split:</b> The 50,000 official training images are split into <b>45,000 training</b> and <b>5,000 validation</b> examples using <code>StratifiedShuffleSplit(n_splits=1, test_size=5000, random_state=26005)</code>, using all numeric digits of roll number <code>M26MER005</code> in order. The split indices are frozen in <code>results/split_seed26005.npz</code>.</li>
+    <li><b>Leakage Prevention:</b> Channel-wise normalization statistics (&mu;, &sigma;) are computed strictly on the 45k training split. Validation data is used solely for model, architecture, and hyperparameter selection; the 10,000 test images are evaluated exactly once per fixed configuration.</li>
+    <li><b>Standardized Training Protocol:</b> Models in Q1(a) and Q2 are trained for 12 epochs using <code>AdamW(lr=2e-3, weight_decay=1e-4)</code>, batch size 128, and a cosine annealing learning rate schedule with no data augmentation.</li>
+  </ul>
+
+  <h2 class="sec-heading">2. Q1: MLP Bottlenecks & Memorization</h2>
+
+  <h3 class="subsec-heading">2.1. Q1(a): MLP Bottlenecks Under Matched Budget</h3>
+  <p>
+    A standard MLP flattens each 3&times;32&times;32 image into an unstructured 3,072-dimensional vector. We hypothesize that this vectorization discards essential 2D local spatial correlations and translation equivariance. To separate this from (i) optimization/regularization deficiencies and (ii) depth/gradient flow limitations, we benchmark four models within a tightly matched budget of <b>~100k trainable parameters</b> (98k–102k) with identical training budgets:
+  </p>
+  <ul>
+    <li><code>MLP-Baseline</code>: 3-hidden-layer MLP (3072 &rarr; 32 &rarr; 32 &rarr; 32 &rarr; 10, 100,778 params) without normalization or dropout.</li>
+    <li><code>MLP-Reg</code>: Identical 3-hidden-layer MLP with BatchNorm1d and Dropout(0.2) after every hidden layer (100,970 params).</li>
+    <li><code>MLP-WideShallow</code>: 1-hidden-layer MLP (3072 &rarr; 33 &rarr; 10, 101,815 params) with BatchNorm1d and Dropout(0.2).</li>
+    <li><code>CNN-Matched</code>: 4-stage convolutional network with Conv(3&times;3)-BN-ReLU-MaxPool stages (channels 16, 32, 64, 126) and Global Average Pooling into 10 logits (<b>98,032 params</b>).</li>
+  </ul>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="left">Model (Introduced: Q1a)</th>
+        <th>Params</th>
+        <th>Best Val</th>
+        <th>Test Acc</th>
+        <th>Test Loss</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="left">MLP-Baseline</td>
+        <td>100,778</td>
+        <td>50.32%</td>
+        <td>49.54%</td>
+        <td>1.4441</td>
+      </tr>
+      <tr>
+        <td class="left">MLP-Reg</td>
+        <td>100,970</td>
+        <td>47.30%</td>
+        <td>47.52%</td>
+        <td>1.4743</td>
+      </tr>
+      <tr>
+        <td class="left">MLP-WideShallow</td>
+        <td>101,815</td>
+        <td>49.24%</td>
+        <td>48.89%</td>
+        <td>1.4679</td>
+      </tr>
+      <tr class="highlight border-bottom">
+        <td class="left">CNN-Matched</td>
+        <td>98,032</td>
+        <td>77.10%</td>
+        <td>76.42%</td>
+        <td>0.6781</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 1:</b> Matched ~100k parameter budget comparison on CIFAR-10. All models selected by validation accuracy.
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig1_q1a_curves.png" alt="Q1a curves">
+    <div class="caption">
+      <b>Figure 1:</b> Training/validation curves and official test accuracy under the matched ~100k parameter budget.
+    </div>
+  </div>
+
+  <p>
+    <b>Analysis:</b> <code>MLP-Baseline</code> reaches 57.3% training accuracy vs. 50.3% validation accuracy. Regularization (<code>MLP-Reg</code>) successfully eliminates overfitting (44.1% train vs. 47.3% val), but test accuracy drops to 47.52% because dropout on narrow 32-unit layers restricts effective representational capacity. Reducing depth to 1 layer (<code>MLP-WideShallow</code>) achieves 48.89%. Crucially, <code>CNN-Matched</code> uses <i>fewer</i> parameters (98,032) yet jumps to <b>76.42%</b> (+28.9% over MLP-Reg). This confirms that lack of 2D translation-equivariant weight sharing is the primary performance bottleneck of MLPs on natural images.
+  </p>
+
+  <h3 class="subsec-heading">2.2. Q1(b): Structure Learning Before Memorization</h3>
+  <p>
+    To evaluate whether neural networks learn generalizable structure before memorizing random patterns, we train an overparameterized MLP (<code>MLP-HighCap</code>: 3072 &rarr; 512 &rarr; 512 &rarr; 10, <b>1,841,162 parameters</b>) for 40 epochs on CIFAR-10 with <b>40% (18,000) randomized labels</b>. We track accuracy on clean training samples, noisy samples vs. corrupted label, noisy samples vs. original true label, clean validation samples, and the parameter $L_2$ norm.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Ep</th>
+        <th>CleanTr</th>
+        <th>Noisy(Corrupt)</th>
+        <th>Noisy(True)</th>
+        <th>CleanVal</th>
+        <th>||W||<sub>2</sub></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>42.4%</td>
+        <td>7.4%</td>
+        <td>40.0%</td>
+        <td>39.6%</td>
+        <td>24.4</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>48.8%</td>
+        <td>8.4%</td>
+        <td><b>42.4%*</b></td>
+        <td>42.8%</td>
+        <td>34.9</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>52.6%</td>
+        <td>10.2%</td>
+        <td>41.1%</td>
+        <td>43.6%</td>
+        <td>46.4</td>
+      </tr>
+      <tr class="highlight">
+        <td>6</td>
+        <td>54.8%</td>
+        <td>11.2%</td>
+        <td>40.8%</td>
+        <td><b>44.9%*</b></td>
+        <td>52.1</td>
+      </tr>
+      <tr>
+        <td>10</td>
+        <td>64.3%</td>
+        <td>19.9%</td>
+        <td>35.5%</td>
+        <td>43.5%</td>
+        <td>75.7</td>
+      </tr>
+      <tr>
+        <td>20</td>
+        <td>78.7%</td>
+        <td>50.6%</td>
+        <td>18.6%</td>
+        <td>36.9%</td>
+        <td>118.3</td>
+      </tr>
+      <tr class="border-bottom">
+        <td>40</td>
+        <td>87.9%</td>
+        <td>71.0%</td>
+        <td>9.0%</td>
+        <td>33.4%</td>
+        <td>164.5</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 2:</b> Training trajectory under 40% label corruption. Clean validation accuracy peaks at Epoch 6 (*); final clean test accuracy is 34.42%.
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig2_q1b_memorization.png" alt="Q1b memorization">
+    <div class="caption">
+      <b>Figure 2:</b> Empirical trajectory of structure learning vs. brute-force memorization under 40% label noise.
+    </div>
+  </div>
+
+  <p>
+    <b>Empirical Evidence:</b> Clean validation accuracy reaches its peak of <b>44.90% at Epoch 6</b>. During these initial epochs, predictions on noisy training examples match their <i>original true labels</i> (42.42% at Epoch 3) rather than the corrupted labels (8.41%, near random chance). Only after Epoch 6 does the network begin memorizing noisy targets: corrupted training accuracy rises from 11.2% to 70.98%, noisy accuracy on true labels drops to 8.99%, validation accuracy collapses to 33.36% (final test: 34.42%), and the parameter $L_2$ norm expands by 7&times; from 24.4 to 164.5. This proves that stochastic gradient descent fits low-complexity, shared visual patterns first before memorization begins.
+  </p>
+
+  <h2 class="sec-heading">3. Q2: CNN vs. MLP Invariance Ablations</h2>
+
+  <h3 class="subsec-heading">3.1. Q2(a): Baseline Comparison & Hypothesis</h3>
+  <p>
+    We reuse <code>MLP-Reg</code> (100,970 params) and <code>CNN-Matched</code> (98,032 params) from Q1(a). On clean images, the CNN outperforms the MLP by +28.90% (76.42% vs. 47.52%). We hypothesize that this performance advantage arises from 2D spatial locality and weight sharing.
+  </p>
+
+  <h3 class="subsec-heading">3.2. Q2(b): Spatial Permutation Ablation</h3>
+  <p>
+    We test this hypothesis by applying a fixed random spatial permutation &pi; across all 1,024 pixels (preserving RGB triplets) across train, val, and test splits.
+  </p>
+  <ul>
+    <li><b>A Priori Expectation:</b> The MLP should be invariant (&Delta; &asymp; 0%) because fully-connected layers treat pixel indices as an unordered set. The CNN should suffer a catastrophic drop as 3&times;3 kernels aggregate spatially independent pixels.</li>
+    <li><b>Observed Result:</b> <code>MLP-Reg</code> achieves <b>47.27%</b> (&Delta; = -0.25%). <code>CNN-Matched</code> collapses to <b>49.61%</b> (&Delta; = <b>-26.81%</b>), eliminating 93% of its advantage over the MLP.</li>
+  </ul>
+
+  <h3 class="subsec-heading">3.3. Q2(c): Color Ablation & Calibration Analysis</h3>
+  <p>
+    To test whether the CNN relies on spatial edges or color statistics, we convert all images to ITU-R BT.601 luminance grayscale ($Y = 0.299R + 0.587G + 0.114B$) and retrain both models from scratch.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="left">Model & Condition</th>
+        <th>Params</th>
+        <th>Clean Test</th>
+        <th>Permuted</th>
+        <th>Grayscale</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="left">MLP-Reg (reused Q1a)</td>
+        <td>100,970</td>
+        <td>47.52%</td>
+        <td>47.27%</td>
+        <td>39.28%</td>
+      </tr>
+      <tr class="highlight border-bottom">
+        <td class="left">CNN-Matched (reused Q1a)</td>
+        <td>98,032</td>
+        <td><b>76.42%</b></td>
+        <td><b>49.61%</b></td>
+        <td><b>74.99%</b></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 3:</b> Official test set accuracy across experimental conditions.
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig3_q2_conditions.png" alt="Q2 conditions">
+    <div class="caption">
+      <b>Figure 3:</b> Test accuracy of MLP-Reg vs. CNN-Matched across clean, spatially permuted, and grayscale conditions.
+    </div>
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig4_q2_error_confidence.png" alt="Q2 calibration">
+    <div class="caption">
+      <b>Figure 4:</b> Per-class accuracy comparison and confidence calibration analysis for CNN-Matched.
+    </div>
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig5_q2_confusion_matrices.png" alt="Q2 confusion">
+    <div class="caption">
+      <b>Figure 5:</b> CNN-Matched confusion matrices on clean vs. grayscale CIFAR-10 test sets.
+    </div>
+  </div>
+
+  <p>
+    <b>Confidence and Calibration:</b> On clean images, <code>CNN-Matched</code> exhibits an Expected Calibration Error (ECE) of <b>2.91%</b> with strong separation between correct predictions (mean confidence 85.05%) and incorrect predictions (60.44%). On grayscale images, ECE improves slightly to <b>2.35%</b> with accuracy dropping by only -1.43% (76.42% &rarr; 74.99%). In contrast, <code>MLP-Reg</code> drops by -8.24% (47.52% &rarr; 39.28%), proving the MLP relies heavily on color histograms.
+  </p>
+  <p>
+    Under spatial permutation, the CNN's calibration degrades (ECE worsens to 6.50%), reflecting loss of coherent local receptive fields. Per-class analysis shows that rigid vehicles (<code>automobile</code> +1.2%, <code>ship</code> +0.6%, <code>truck</code> -0.6%) are unaffected by grayscale, whereas fine-grained animal categories drop significantly (<code>cat</code> -9.1%, <code>deer</code> -6.6%, <code>bird</code> -4.1%), with <code>dog</code> &harr; <code>cat</code> remaining the dominant confusion mode (283 test errors).
+  </p>
+
+  <h2 class="sec-heading">4. Q3: Autoencoders & Denoising</h2>
+
+  <h3 class="subsec-heading">4.1. Q3(a): Bottleneck Capacity & Selection</h3>
+  <p>
+    We train three convolutional autoencoders differing strictly in bottleneck capacity ($d \in \{16, 64, 256\}$) on $[0, 1]$ normalized images using MSE loss for 12 epochs.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="left">Model</th>
+        <th>Bottleneck</th>
+        <th>Params</th>
+        <th>Val MSE (PSNR)</th>
+        <th>Test MSE (PSNR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="left">AE-16</td>
+        <td>16</td>
+        <td>326,963</td>
+        <td>0.01645 (17.84 dB)</td>
+        <td>0.01640 (17.85 dB)</td>
+      </tr>
+      <tr>
+        <td class="left">AE-64</td>
+        <td>64</td>
+        <td>523,619</td>
+        <td>0.00782 (21.07 dB)</td>
+        <td>0.00778 (21.09 dB)</td>
+      </tr>
+      <tr class="highlight border-bottom">
+        <td class="left">AE-256</td>
+        <td>256</td>
+        <td>1,310,243</td>
+        <td><b>0.00424 (23.73 dB)</b></td>
+        <td><b>0.00420 (23.77 dB)*</b></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 4:</b> Reconstruction error across bottleneck capacities (* = selected model).
+  </div>
+
+  <p>
+    <b>Model Selection:</b> <code>AE-256</code> achieves the lowest validation MSE (0.00424, PSNR 23.73 dB) and is selected as the primary clean autoencoder.
+  </p>
+
+  <h3 class="subsec-heading">4.2. Q3(b): Denoising & Downstream Classification</h3>
+  <p>
+    CIFAR-10 test images are corrupted with additive Gaussian noise (&sigma; = 0.25, clipped to [0, 1]). We train <code>DAE-256</code> on noisy inputs mapping to clean targets without labels. Using the frozen <code>CNN-Matched</code> classifier (76.42% clean accuracy), we evaluate classification on corrupted and reconstructed inputs:
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="left">Input to Frozen CNN</th>
+        <th>Test MSE</th>
+        <th>Test Acc</th>
+        <th>Test Loss</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="left">Clean Test Images</td>
+        <td>0.0000</td>
+        <td>76.42%</td>
+        <td>0.6781</td>
+      </tr>
+      <tr>
+        <td class="left">Corrupted Test Images (&sigma;=0.25)</td>
+        <td>0.0484</td>
+        <td>12.20%</td>
+        <td>4.8210</td>
+      </tr>
+      <tr>
+        <td class="left">Clean AE-256 Reconstructions</td>
+        <td>0.0082</td>
+        <td>32.67%</td>
+        <td>2.3140</td>
+      </tr>
+      <tr class="highlight border-bottom">
+        <td class="left">DAE-256 Reconstructions</td>
+        <td><b>0.0068</b></td>
+        <td><b>32.85%</b></td>
+        <td><b>2.2980</b></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 5:</b> Frozen CNN classifier evaluation on corrupted vs. reconstructed test images.
+  </div>
+
+  <p>
+    <b>Analysis:</b> Gaussian noise collapses classifier accuracy to 12.20%. Denoising reconstructions recover accuracy to <b>32.85%</b> (+20.65% recovery). However, the pixel MSE loss averages multi-modal high-frequency edges, producing smooth images that still lack the fine edge textures required for high-accuracy classification.
+  </p>
+
+  <div class="figure-box">
+    <img src="figures/fig6_q3_ae_denoising.png" alt="Q3 summary">
+    <div class="caption">
+      <b>Figure 6:</b> Reconstruction MSE vs. linear probe accuracy and classifier denoising recovery.
+    </div>
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig7_q3b_visuals.png" alt="Q3 visual samples">
+    <div class="caption">
+      <b>Figure 7:</b> Qualitative comparison of clean test images, noisy inputs (&sigma;=0.25), clean AE-256 reconstructions, and DAE-256 reconstructions.
+    </div>
+  </div>
+
+  <h3 class="subsec-heading">4.3. Q3(c): Linear Probing vs. Reconstruction Quality</h3>
+  <p>
+    We train linear probes on the frozen representations:
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="left">Representation</th>
+        <th>Dim</th>
+        <th>Clean Test MSE</th>
+        <th>Probe Val</th>
+        <th>Probe Test</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="left">AE-16</td>
+        <td>16</td>
+        <td>0.01640</td>
+        <td>32.78%</td>
+        <td>33.53%</td>
+      </tr>
+      <tr>
+        <td class="left">AE-64</td>
+        <td>64</td>
+        <td>0.00778</td>
+        <td>38.24%</td>
+        <td>37.80%</td>
+      </tr>
+      <tr>
+        <td class="left">AE-256</td>
+        <td>256</td>
+        <td><b>0.00420</b></td>
+        <td>46.56%</td>
+        <td>46.44%</td>
+      </tr>
+      <tr class="highlight border-bottom">
+        <td class="left">DAE-256</td>
+        <td>256</td>
+        <td>0.00646</td>
+        <td><b>48.64%</b></td>
+        <td><b>48.11%</b></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 6:</b> Linear probing accuracy vs. clean reconstruction MSE across representations.
+  </div>
+
+  <p>
+    <b>Key Disagreement:</b> Within clean autoencoders, probe accuracy monotonically tracks bottleneck capacity (AE-256 &gt; AE-64 &gt; AE-16). However, <code>DAE-256</code> achieves the <b>highest probe accuracy (48.11%)</b> despite higher clean reconstruction MSE (0.00646 vs. 0.00420). Denoising forces the encoder to discard pixel noise and capture invariant semantic features.
+  </p>
+
+  <h2 class="sec-heading">5. Q4 (Bonus): Non-Parametric Boundaries</h2>
+
+  <h3 class="subsec-heading">5.1. Q4(a): SVM Hyperparameter & Kernel Sweep</h3>
+  <p>
+    We benchmark Support Vector Machines on the standardized 256-dimensional <code>AE-256</code> bottleneck representations using a fixed stratified 5,000-sample training subset (500 samples/class). We evaluate $C \in \{0.01, 0.1, 1.0, 10.0, 100.0\}$ across linear, RBF, and polynomial (deg 3) kernels.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Kernel</th>
+        <th>C</th>
+        <th>Train Acc</th>
+        <th>Val Acc</th>
+        <th>SV Frac</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>linear</td>
+        <td>0.01</td>
+        <td>53.40%</td>
+        <td>39.86%</td>
+        <td>92.1%</td>
+      </tr>
+      <tr>
+        <td>linear</td>
+        <td>0.10</td>
+        <td>59.74%</td>
+        <td>39.34%</td>
+        <td>88.7%</td>
+      </tr>
+      <tr>
+        <td>linear</td>
+        <td>1.00</td>
+        <td>68.32%</td>
+        <td>39.62%</td>
+        <td>86.5%</td>
+      </tr>
+      <tr>
+        <td>linear</td>
+        <td>10.0</td>
+        <td>76.80%</td>
+        <td>38.40%</td>
+        <td>84.2%</td>
+      </tr>
+      <tr>
+        <td>linear</td>
+        <td>100.0</td>
+        <td>35.24%</td>
+        <td>27.90%</td>
+        <td>98.4%</td>
+      </tr>
+      <tr>
+        <td>rbf</td>
+        <td>0.01</td>
+        <td>36.30%</td>
+        <td>33.64%</td>
+        <td>100.0%</td>
+      </tr>
+      <tr>
+        <td>rbf</td>
+        <td>0.10</td>
+        <td>42.98%</td>
+        <td>37.74%</td>
+        <td>99.5%</td>
+      </tr>
+      <tr>
+        <td>rbf</td>
+        <td>1.00</td>
+        <td>80.28%</td>
+        <td>46.36%</td>
+        <td>97.3%</td>
+      </tr>
+      <tr class="highlight">
+        <td>rbf</td>
+        <td><b>10.0</b></td>
+        <td><b>99.74%</b></td>
+        <td><b>47.56%*</b></td>
+        <td><b>98.0%</b></td>
+      </tr>
+      <tr>
+        <td>rbf</td>
+        <td>100.0</td>
+        <td>100.00%</td>
+        <td>47.06%</td>
+        <td>97.9%</td>
+      </tr>
+      <tr>
+        <td>poly</td>
+        <td>0.01</td>
+        <td>16.08%</td>
+        <td>12.54%</td>
+        <td>100.0%</td>
+      </tr>
+      <tr>
+        <td>poly</td>
+        <td>0.10</td>
+        <td>29.00%</td>
+        <td>18.58%</td>
+        <td>99.3%</td>
+      </tr>
+      <tr>
+        <td>poly</td>
+        <td>1.00</td>
+        <td>76.52%</td>
+        <td>32.46%</td>
+        <td>97.4%</td>
+      </tr>
+      <tr>
+        <td>poly</td>
+        <td>10.0</td>
+        <td>97.90%</td>
+        <td>37.72%</td>
+        <td>96.0%</td>
+      </tr>
+      <tr class="border-bottom">
+        <td>poly</td>
+        <td>100.0</td>
+        <td>99.90%</td>
+        <td>37.70%</td>
+        <td>95.8%</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="caption">
+    <b>Table 7:</b> SVM hyperparameter sweep on AE-256 representations (* = selected by validation accuracy).
+  </div>
+
+  <div class="figure-box">
+    <img src="figures/fig8_q4a_svm_sweep.png" alt="Q4a SVM sweep">
+    <div class="caption">
+      <b>Figure 8:</b> SVM accuracy and support vector fraction vs. regularization parameter C.
+    </div>
+  </div>
+
+  <p>
+    <b>Model Selection:</b> The RBF kernel with $C=10.0$ achieves peak validation accuracy (<b>47.56%</b>) and official test set accuracy of <b>46.94%</b>. At small $C$, models underfit with support vector fractions approaching 100%. At large $C$, polynomial and linear kernels exhibit severe overfitting.
+  </p>
+
+  <h3 class="subsec-heading">5.2. Q4(b): Boundary Geometry & Difficult Class Pairs</h3>
+  <p>
+    Analysis of test confusions identifies three primary difficult class pairs:
+  </p>
+  <ul>
+    <li><b>cat vs. dog:</b> 416 confusions (20.80% pair error rate; 182 cat &rarr; dog, 234 dog &rarr; cat). Closest test $|s| = 0.0011$.</li>
+    <li><b>automobile vs. truck:</b> 365 confusions (18.25% pair error rate; 180 auto &rarr; truck, 185 truck &rarr; auto). Closest test $|s| = 0.0012$.</li>
+    <li><b>bird vs. deer:</b> 309 confusions (15.45% pair error rate; 137 bird &rarr; deer, 172 deer &rarr; bird). Closest test $|s| = 0.0004$.</li>
+  </ul>
+
+  <div class="figure-box">
+    <img src="figures/fig9_q4b_boundary_sv.png" alt="Q4b boundary and SVs">
+    <div class="caption">
+      <b>Figure 9:</b> Near-boundary test images (left 3) and training support vectors (right 3) for top 3 difficult pairs.
+    </div>
+  </div>
+
+  <h3 class="subsec-heading">5.3. Q4(c): Unsupervised Clustering vs. Supervised SVM</h3>
+  <p>
+    We cluster the frozen 256-dimensional representations without labels. Evaluating K-Means and GMM across $K \in \{8, 10, 12, 15\}$ on validation silhouette score selects <b>K-Means with $K=8$</b> (silhouette = 0.0122). Evaluating test assignments yields <b>ARI = 0.0546</b> and <b>NMI = 0.0990</b>.
+  </p>
+
+  <div class="figure-box">
+    <img src="figures/fig10_q4c_contingency.png" alt="Q4c clustering">
+    <div class="caption">
+      <b>Figure 10:</b> Test cluster contingency table ($K=8$) and per-class SVM accuracy vs. cluster concentration.
+    </div>
+  </div>
+
+  <p>
+    <b>Quantitative Disagreement:</b> In supervised SVM classification, <code>automobile</code> (62.2%) and <code>truck</code> (58.7%) achieve strong class separation from animals. In unsupervised clustering, Cluster 3 absorbs both 21.2% of automobiles and 33.2% of trucks along with 30.5% of airplanes and 35.2% of ships. Similarly, Cluster 5 conflates natural animal classes (37.5% birds, 34.9% deer, 36.3% frogs). This proves that unsupervised autoencoder representations organize primarily by broad background luminance and color palette rather than semantic category boundaries.
+  </p>
+
+  <h2 class="sec-heading">6. Conclusion</h2>
+  <p class="no-indent">
+    Across all four questions, our empirical results support four primary conclusions: (1) 2D spatial locality and translation-equivariant weight sharing constitute the primary inductive advantage of CNNs over MLPs (+28.9%); (2) neural network optimization naturally captures generalizable visual structure before memorizing label noise; (3) denoising autoencoders discard corruptive pixel noise to produce representations with higher linear probe accuracy (48.1%) than clean autoencoders (46.4%); and (4) unsupervised bottleneck representations cluster by global background and luminance, requiring non-linear supervised boundaries (RBF SVM) to extract semantic category structure.
+  </p>
+
+  <div class="references">
+    <p>[1] A. Krizhevsky. Learning multiple layers of features from tiny images. Tech Report, 2009.</p>
+    <p>[2] C. Zhang et al. Understanding deep learning requires rethinking generalization. ICLR, 2017.</p>
+    <p>[3] P. Vincent et al. Stacked denoising autoencoders. JMLR, 2010.</p>
+    <p>[4] C. Cortes and V. Vapnik. Support-vector networks. Machine Learning, 1995.</p>
+  </div>
+
+</div>
+
+</body>
+</html>
